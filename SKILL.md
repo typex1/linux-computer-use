@@ -28,7 +28,7 @@ scripts/run.sh ax.py apps
 scripts/run.sh cu.py windows
 ```
 
-Do not invent or substitute a `<skill-dir>` path. Agent Skills clients resolve
+Do not invent or substitute an install-directory path. Agent Skills clients
 bundled relative paths from the skill root, and `scripts/run.sh` resolves the
 venv from its own installed location.
 

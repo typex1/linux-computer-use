@@ -122,7 +122,7 @@ scripts/run.sh ocr.py --app Calculator
 
 `scripts/run.sh` resolves its own directory, validates the tool name, and uses
 the skill's `.venv`. Agent Skills clients resolve these relative commands from
-the skill root, so no `<skill-dir>` placeholder is required.
+the skill root, so no install-directory placeholder is required.
 
 ## Isolated virtual desktop
 
@@ -154,6 +154,20 @@ available through Playwright or Chrome DevTools when AT-SPI is unavailable.
 [`docs/demo.md`](docs/demo.md) records an isolated-Xvfb form-entry workflow and
 includes its verification screenshot. It shows window discovery, focused
 input, typing, and visual verification without touching the user's desktop.
+
+## Validation
+
+Run the repository checks with:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+bash tests/test_setup.sh
+bash -n setup.sh scripts/run.sh virtual-desktop.sh
+```
+
+The Python suite covers window parsing, input parsing, and Wayland/Xwayland
+fallback policy. The shell check covers package hints for Debian, Fedora, Arch,
+and Amazon Linux plus each runner entry point.
 
 ## Architecture
 

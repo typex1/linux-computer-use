@@ -18,7 +18,7 @@ $ ./virtual-desktop.sh browser file:///awslabs/index.html
 started Chromium on :100 at file:///awslabs/index.html
 
 $ ./virtual-desktop.sh tool cu.py windows
-  0x0040000b chromium.Chromium       0,0     1440x900 ... Weather App
+* 0x00400003 Chromium-browser         0,0     1400x860 pid=122160  Weather App - Google Chrome for Testing
 
 $ ./virtual-desktop.sh tool cu.py --app Chromium click 500 315
 clicked (500,315) -> screen (500, 315)
@@ -26,8 +26,8 @@ clicked (500,315) -> screen (500, 315)
 $ ./virtual-desktop.sh tool cu.py --app Chromium type "Los Angeles"
 typed 'Los Angeles'
 
-$ ./virtual-desktop.sh tool cu.py --app Chromium screenshot typed-city --full
-.../.computer-use/screenshots/cu_typed-city.png 1440x900 origin=(0,0) app='Chromium'
+$ ./virtual-desktop.sh tool cu.py --screen screenshot typed-city --full
+.../.computer-use/screenshots/cu_typed-city.png 1440x900 origin=(0,0) app='<screen>'
 ```
 
 The run stopped before pressing **GET WEATHER**, because form submission was
