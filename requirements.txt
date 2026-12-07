@@ -1,3 +1,4 @@
+# Pure-Python runtime dependencies. setup.sh installs tesserocr only when the
+# preferred system Tesseract command is unavailable.
 Pillow>=10.0
 python-xlib>=0.33
-tesserocr>=2.9.0

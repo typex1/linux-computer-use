@@ -1,7 +1,9 @@
 # linux-computer-use
 
-An X11 port of [macos-computer-use](https://github.com/typex1/macos-computer-use)
-for coding agents such as Kiro. It keeps the original semantic-first approach:
+A Linux desktop-control skill for Kiro, Claude Code, and other clients that
+implement the [Agent Skills](https://agentskills.io/specification) `SKILL.md`
+format. It ports the semantic-first approach from
+[macos-computer-use](https://github.com/typex1/macos-computer-use):
 
 1. Chrome DevTools for web content
 2. AT-SPI2 for accessible desktop applications
@@ -11,35 +13,92 @@ for coding agents such as Kiro. It keeps the original semantic-first approach:
 The command surface remains close to the macOS skill: `ax.py`, `cu.py`, and
 `ocr.py`.
 
-## Support
+## Client compatibility
 
-- **Supported:** Xorg desktop sessions and isolated Xvfb sessions
-- **Partial:** Xwayland applications when `CU_ALLOW_XWAYLAND=1`
-- **Not supported:** native Wayland desktop-wide capture or input
+The skill uses only the standard `name`, `description`, and `compatibility`
+frontmatter fields. Its commands use paths relative to the skill root, as the
+Agent Skills specification recommends. It does not depend on a Kiro-only or
+Claude-only prompt feature.
 
-The agent must run in the desktop user's session. A remote/headless Kiro host
-cannot control the GUI on the computer where the Kiro client is displayed.
+- Kiro discovers personal skills under `~/.kiro/skills/` and project skills
+  under `.kiro/skills/`. See the
+  [Kiro Agent Skills documentation](https://kiro.dev/docs/skills).
+- Claude Code discovers personal skills under `~/.claude/skills/` and project
+  skills under `.claude/skills/`. See the
+  [Claude Code skills documentation](https://code.claude.com/docs/en/slash-commands#where-skills-live).
+- Other Agent Skills clients can install this directory in their documented
+  skill location.
+
+## Platform support
+
+| Session | AT-SPI inspection/actions | Screenshots and coordinate input |
+|---|---|---|
+| Xorg | Supported | Supported |
+| Xvfb | Depends on the app and accessibility bus | Supported |
+| Wayland | Supported when the app exposes AT-SPI | Native windows not yet supported |
+| Xwayland under Wayland | Supported | Partial, with `CU_ALLOW_XWAYLAND=1` |
+
+Wayland does not block AT-SPI itself. `ax.py` can inspect applications and
+invoke actions exposed through accessibility APIs in a native Wayland session.
+The current pixel backend still uses X11, so it cannot capture or inject input
+into native Wayland windows. The opt-in only permits X11 tools to operate on
+known Xwayland targets; it does not make native windows visible.
+
+The agent must run as the logged-in desktop user so it can reach the session
+D-Bus and AT-SPI bus. A remote or headless agent cannot control the GUI shown
+on another computer merely because its client runs there.
+
+See [the Wayland roadmap](docs/wayland.md) for the remaining capture and input
+work.
 
 ## Install
 
-Copy this directory to `~/.kiro/skills/linux-computer-use` or a workspace's
-`.kiro/skills/linux-computer-use`, then run:
+Clone the repository into the skill directory for your client, then run its
+setup script.
+
+### Kiro
+
+```bash
+git clone https://github.com/typex1/linux-computer-use.git \
+  ~/.kiro/skills/linux-computer-use
+~/.kiro/skills/linux-computer-use/setup.sh
+```
+
+For a project-scoped install, clone to `.kiro/skills/linux-computer-use`.
+
+### Claude Code
+
+```bash
+git clone https://github.com/typex1/linux-computer-use.git \
+  ~/.claude/skills/linux-computer-use
+~/.claude/skills/linux-computer-use/setup.sh
+```
+
+For a project-scoped install, clone to `.claude/skills/linux-computer-use`.
+
+### Existing checkout
 
 ```bash
 ./setup.sh
 ```
 
-`setup.sh` prints the system-package command for Debian/Ubuntu, Fedora/RHEL/
-Amazon Linux, or Arch when dependencies are absent. It creates a Python venv
-with `--system-site-packages`, which is required for distro-provided AT-SPI
-bindings.
-
-Typical Debian/Ubuntu dependencies are:
+`setup.sh` detects Debian/Ubuntu, Fedora/RHEL, Amazon Linux, Arch, and openSUSE
+families and prints the appropriate package-manager command when dependencies
+are missing. Inspect the command without changing the machine:
 
 ```bash
-sudo apt-get install python3-venv python3-pyatspi at-spi2-core \
-  xdotool wmctrl imagemagick tesseract-ocr
+./setup.sh --print-system-packages
 ```
+
+Use `./setup.sh --strict` when AT-SPI is mandatory. The default mode permits a
+clearly reported partial install for hosts, such as minimal server images,
+that can use browser, OCR, screenshot, and X11 layers but do not package
+`pyatspi`.
+
+The venv uses `--system-site-packages` because Linux distributions ship
+`pyatspi`; PyPI does not. Pure-Python dependencies remain in the local venv.
+The setup script prefers the distro's Tesseract command and installs
+`tesserocr` only as a fallback.
 
 For GNOME, enable the accessibility bridge if needed:
 
@@ -49,10 +108,26 @@ gsettings set org.gnome.desktop.interface toolkit-accessibility true
 
 Chromium and Electron applications may need `--force-renderer-accessibility`.
 
+## Location-independent runner
+
+Use the bundled runner instead of writing an install path into commands:
+
+```bash
+scripts/run.sh cu.py windows
+scripts/run.sh ax.py apps
+scripts/run.sh ax.py --app Calculator tree --depth 8
+scripts/run.sh cu.py --app Calculator screenshot calculator
+scripts/run.sh ocr.py --app Calculator
+```
+
+`scripts/run.sh` resolves its own directory, validates the tool name, and uses
+the skill's `.venv`. Agent Skills clients resolve these relative commands from
+the skill root, so no `<skill-dir>` placeholder is required.
+
 ## Isolated virtual desktop
 
 When the host has Xvfb but no logged-in desktop, use the bundled launcher. It
-runs Xvfb, a small Python window manager, and the Playwright Chromium already
+runs Xvfb, a small Python window manager, and a Playwright Chromium already
 installed for the current user:
 
 ```bash
@@ -74,26 +149,22 @@ a GUI on another computer.
 `pyatspi` package and a session accessibility bus; browser semantics remain
 available through Playwright or Chrome DevTools when AT-SPI is unavailable.
 
-## Quick check
+## Demonstrated workflow
 
-```bash
-PY=.venv/bin/python
-$PY scripts/cu.py windows
-$PY scripts/ax.py apps
-$PY scripts/ax.py --app Calculator tree --depth 8
-$PY scripts/cu.py --app Calculator screenshot calculator
-$PY scripts/ocr.py --app Calculator
-```
-
-Read [`SKILL.md`](SKILL.md) for the complete agent workflow, safety rules, and
-command reference.
+[`docs/demo.md`](docs/demo.md) records an isolated-Xvfb form-entry workflow and
+includes its verification screenshot. It shows window discovery, focused
+input, typing, and visual verification without touching the user's desktop.
 
 ## Architecture
 
+- `scripts/run.sh`: install-location-independent command entry point
 - `scripts/x11.py`: window discovery, focus, and X11 session checks
 - `scripts/ax.py`: AT-SPI tree traversal, search, state, and actions
 - `scripts/cu.py`: screenshots, mouse, keyboard, drag, and scrolling
 - `scripts/ocr.py`: Tesseract TSV parsing and clickable text centres
+
+Read [`SKILL.md`](SKILL.md) for the agent workflow, safety rules, and complete
+command reference.
 
 The port retains the original project's MIT license and attribution. The Linux
 backend is a clean platform replacement; it does not copy code from unrelated

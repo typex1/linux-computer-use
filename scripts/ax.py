@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""AT-SPI accessibility-tree inspection and actions for Linux/X11.
+"""AT-SPI accessibility inspection and semantic actions on Linux.
+
+AT-SPI works in X11 and Wayland sessions. Coordinate-click fallback is X11
+only, including an explicit Xwayland opt-in under Wayland.
 
 Examples:
   ax.py apps
@@ -11,6 +14,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import time
@@ -22,7 +26,7 @@ try:
 except ImportError:
     pyatspi = None
 
-from x11 import activate_window, button_click, find_window, pointer_move, require_x11
+from x11 import activate_window, button_click, find_window, pointer_move
 
 MAX_NODES = 5000
 FOLD_ROLES = {"application", "panel", "section", "filler", "scroll pane", "layered pane", "unknown"}
@@ -37,11 +41,10 @@ ROLE_ALIASES = {
 
 
 def require_atspi():
-    require_x11()
     if pyatspi is None:
         raise SystemExit(
             "Python AT-SPI bindings are missing. Install python3-gi and the distro's "
-            "AT-SPI GIR package, then create the venv with --system-site-packages"
+            "AT-SPI Python package, then create the venv with --system-site-packages"
         )
     try:
         desktop = pyatspi.Registry.getDesktop(0)
@@ -49,8 +52,8 @@ def require_atspi():
         return desktop
     except Exception as exc:
         raise SystemExit(
-            "cannot connect to the AT-SPI accessibility bus. Run this from the logged-in "
-            "desktop session and enable toolkit accessibility"
+            "cannot connect to the AT-SPI accessibility bus. Run this as the logged-in "
+            "desktop user and enable toolkit accessibility"
         ) from exc
 
 
@@ -236,6 +239,12 @@ def action_names(element) -> list[str]:
     return [str(safe(lambda i=i: interface.getName(i), "")) for i in range(int(count))]
 
 
+def coordinate_fallback_available() -> bool:
+    """Return whether a semantic miss may fall back to X11 coordinates."""
+    session = os.environ.get("XDG_SESSION_TYPE", "").casefold()
+    return session != "wayland" or bool(os.environ.get("CU_ALLOW_XWAYLAND"))
+
+
 def press(element) -> str:
     interface = safe(element.queryAction)
     if interface is not None:
@@ -248,6 +257,12 @@ def press(element) -> str:
                         return f"AT-SPI:{name}"
         if names and safe(lambda: interface.doAction(0), False) is not False:
             return f"AT-SPI:{names[0]}"
+    if not coordinate_fallback_available():
+        raise SystemExit(
+            "element exposes no usable AT-SPI action. Coordinate fallback is unavailable "
+            "for native Wayland windows; do not set CU_ALLOW_XWAYLAND unless the target "
+            "is known to be an Xwayland application"
+        )
     bounds = frame(element)
     if not bounds:
         raise SystemExit("element has no AT-SPI action and no clickable frame")

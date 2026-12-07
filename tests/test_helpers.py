@@ -1,11 +1,13 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import x11
+from ax import coordinate_fallback_available
 from cu import normalize_key_combo, parse_region
 
 
@@ -37,6 +39,21 @@ class InputParsingTests(unittest.TestCase):
     def test_bad_region(self):
         with self.assertRaises(Exception):
             parse_region("10,20,300")
+
+
+class SessionPolicyTests(unittest.TestCase):
+    def test_wayland_blocks_coordinate_fallback(self):
+        with patch.dict("os.environ", {"XDG_SESSION_TYPE": "wayland"}, clear=True):
+            self.assertFalse(coordinate_fallback_available())
+
+    def test_xwayland_opt_in_allows_coordinate_fallback(self):
+        environment = {"XDG_SESSION_TYPE": "wayland", "CU_ALLOW_XWAYLAND": "1"}
+        with patch.dict("os.environ", environment, clear=True):
+            self.assertTrue(coordinate_fallback_available())
+
+    def test_x11_allows_coordinate_fallback(self):
+        with patch.dict("os.environ", {"XDG_SESSION_TYPE": "x11"}, clear=True):
+            self.assertTrue(coordinate_fallback_available())
 
 
 if __name__ == "__main__":
