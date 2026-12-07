@@ -1,0 +1,3 @@
+Pillow>=10.0
+python-xlib>=0.33
+tesserocr>=2.9.0
